@@ -647,6 +647,10 @@ func (c *Client) Test(target *core.BuildTarget, run int) (metadata *core.BuildMe
 	metadata, ar, err := c.execute(target, command, digest, true, false, run)
 
 	if ar != nil {
+		// When only downloading failures, a passing test only needs its coverage file (if we want it).
+		if c.state.OnlyDownloadFailedTestOutputs && err == nil && ar.ExitCode == 0 {
+			ar = coverageOnlyActionResult(c.state, target, ar)
+		}
 		_, dlErr := c.client.DownloadActionOutputs(context.Background(), sdkActionResult(ar), target.TestDir(run), c.fileMetadataCache)
 		if dlErr != nil {
 			log.Warningf("%v: failed to download test outputs: %v", target.Label, dlErr)

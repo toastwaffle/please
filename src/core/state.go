@@ -192,6 +192,8 @@ type BuildState struct {
 	ForceRerun bool
 	// True to always show test output, even on success.
 	ShowTestOutput bool
+	// True to only download the outputs of remote tests that exited non-zero.
+	OnlyDownloadFailedTestOutputs bool
 	// True to print all output of all tasks to stderr.
 	ShowAllOutput bool
 	// Port specified when debugging a target in server mode.

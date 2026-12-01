@@ -196,6 +196,20 @@ func sdkActionResult(ar *pb.ActionResult) *pb.ActionResult {
 	return ar
 }
 
+// coverageOnlyActionResult returns a copy of the given action result containing only the test coverage file,
+// or nil if we don't need coverage for the target or the action didn't produce any.
+func coverageOnlyActionResult(state *core.BuildState, target *core.BuildTarget, ar *pb.ActionResult) *pb.ActionResult {
+	if !target.NeedCoverage(state) {
+		return nil
+	}
+	for _, f := range ar.OutputFiles {
+		if f.Path == core.CoverageFile {
+			return &pb.ActionResult{OutputFiles: []*pb.OutputFile{f}}
+		}
+	}
+	return nil
+}
+
 // setOutputDirectoryOuts sets the output on the target based on the outputs in the action result
 func (c *Client) setOutputDirectoryOuts(target *core.BuildTarget, actionResultFS *remotefs.CASFileSystem, outDir core.OutputDirectory) error {
 	outDirFS := actionResultFS.ChangeDir(outDir.Dir())

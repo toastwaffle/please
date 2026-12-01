@@ -128,18 +128,19 @@ var opts struct {
 	} `command:"hash" description:"Calculates hash for one or more targets"`
 
 	Test struct {
-		FailingTestsOk   bool         `long:"failing_tests_ok" hidden:"true" description:"Exit with status 0 even if tests fail (nonzero only if catastrophe happens)"`
-		NumRuns          int          `long:"num_runs" short:"n" default:"1" description:"Number of times to run each test target."`
-		Rerun            bool         `long:"rerun" description:"Rerun the test even if the hash hasn't changed."`
-		Sequentially     bool         `long:"sequentially" description:"Whether to run multiple runs of the same test sequentially"`
-		TestResultsFile  cli.Filepath `long:"test_results_file" default:"plz-out/log/test_results.xml" description:"File to write combined test results to."`
-		SurefireDir      cli.Filepath `long:"surefire_dir" default:"plz-out/surefire-reports" description:"Directory to copy XML test results to."`
-		ShowOutput       bool         `short:"s" long:"show_output" description:"Always show output of tests, even on success."`
-		DebugFailingTest bool         `short:"d" long:"debug" description:"Allows starting an interactive debugger on test failure. Does not work with all test types (currently only python/pytest). Implies -c dbg unless otherwise set."`
-		Failed           bool         `short:"f" long:"failed" description:"Runs just the test cases that failed from the immediately previous run."`
-		Detailed         bool         `long:"detailed" description:"Prints more detailed output after tests."`
-		Shell            string       `long:"shell" choice:"shell" choice:"run" optional:"true" optional-value:"shell" description:"Opens a shell in the test directory with the appropriate environment variables."`
-		StreamResults    bool         `long:"stream_results" description:"Prints test results on stdout as they are run."`
+		FailingTestsOk                bool         `long:"failing_tests_ok" hidden:"true" description:"Exit with status 0 even if tests fail (nonzero only if catastrophe happens)"`
+		NumRuns                       int          `long:"num_runs" short:"n" default:"1" description:"Number of times to run each test target."`
+		Rerun                         bool         `long:"rerun" description:"Rerun the test even if the hash hasn't changed."`
+		Sequentially                  bool         `long:"sequentially" description:"Whether to run multiple runs of the same test sequentially"`
+		TestResultsFile               cli.Filepath `long:"test_results_file" default:"plz-out/log/test_results.xml" description:"File to write combined test results to."`
+		SurefireDir                   cli.Filepath `long:"surefire_dir" default:"plz-out/surefire-reports" description:"Directory to copy XML test results to."`
+		ShowOutput                    bool         `short:"s" long:"show_output" description:"Always show output of tests, even on success."`
+		DebugFailingTest              bool         `short:"d" long:"debug" description:"Allows starting an interactive debugger on test failure. Does not work with all test types (currently only python/pytest). Implies -c dbg unless otherwise set."`
+		Failed                        bool         `short:"f" long:"failed" description:"Runs just the test cases that failed from the immediately previous run."`
+		Detailed                      bool         `long:"detailed" description:"Prints more detailed output after tests."`
+		Shell                         string       `long:"shell" choice:"shell" choice:"run" optional:"true" optional-value:"shell" description:"Opens a shell in the test directory with the appropriate environment variables."`
+		StreamResults                 bool         `long:"stream_results" description:"Prints test results on stdout as they are run."`
+		OnlyDownloadFailedTestOutputs bool         `long:"only_download_failed_test_outputs" description:"When testing remotely, only download the outputs of tests that fail. Passing tests are reported as a single passing test case."`
 		// Slightly awkward since we can specify a single test with arguments or multiple test targets.
 		Args struct {
 			Target core.BuildLabel `positional-arg-name:"target" description:"Target to test"`
@@ -149,27 +150,28 @@ var opts struct {
 	} `command:"test" description:"Builds and tests one or more targets"`
 
 	Cover struct {
-		active              bool          `no-flag:"true"`
-		FailingTestsOk      bool          `long:"failing_tests_ok" hidden:"true" description:"Exit with status 0 even if tests fail (nonzero only if catastrophe happens)"`
-		NoCoverageReport    bool          `long:"nocoverage_report" description:"Suppress the per-file coverage report displayed in the shell"`
-		LineCoverageReport  bool          `short:"l" long:"line_coverage_report" description:" Show a line-by-line coverage report for all affected files."`
-		NumRuns             int           `short:"n" long:"num_runs" default:"1" description:"Number of times to run each test target."`
-		Rerun               bool          `long:"rerun" description:"Rerun the test even if the hash hasn't changed."`
-		Sequentially        bool          `long:"sequentially" description:"Whether to run multiple runs of the same test sequentially"`
-		IncludeAllFiles     bool          `short:"a" long:"include_all_files" description:"Include all dependent files in coverage (default is just those from relevant packages)"`
-		IncludeFile         cli.Filepaths `long:"include_file" description:"Filenames to filter coverage display to. Supports shell pattern matching e.g. file/path/*."`
-		TestResultsFile     cli.Filepath  `long:"test_results_file" default:"plz-out/log/test_results.xml" description:"File to write combined test results to."`
-		SurefireDir         cli.Filepath  `long:"surefire_dir" default:"plz-out/surefire-reports" description:"Directory to copy XML test results to."`
-		CoverageResultsFile cli.Filepath  `long:"coverage_results_file" env:"COVERAGE_RESULTS_FILE" default:"plz-out/log/coverage.json" description:"File to write combined coverage results to."`
-		CoverageXMLReport   cli.Filepath  `long:"coverage_xml_report" env:"COVERAGE_XML_REPORT" default:"plz-out/log/coverage.xml" description:"XML File to write combined coverage results to."`
-		Incremental         bool          `short:"i" long:"incremental" description:"Calculates summary statistics for incremental coverage, i.e. stats for just the lines currently modified."`
-		ShowOutput          bool          `short:"s" long:"show_output" description:"Always show output of tests, even on success."`
-		DebugFailingTest    bool          `short:"d" long:"debug" description:"Allows starting an interactive debugger on test failure. Does not work with all test types (currently only python/pytest). Implies -c dbg unless otherwise set."`
-		Failed              bool          `short:"f" long:"failed" description:"Runs just the test cases that failed from the immediately previous run."`
-		Detailed            bool          `long:"detailed" description:"Prints more detailed output after tests."`
-		Shell               string        `long:"shell" choice:"shell" choice:"run" optional:"true" optional-value:"shell" description:"Opens a shell in the test directory with the appropriate environment variables."`
-		StreamResults       bool          `long:"stream_results" description:"Prints test results on stdout as they are run."`
-		Args                struct {
+		active                        bool          `no-flag:"true"`
+		FailingTestsOk                bool          `long:"failing_tests_ok" hidden:"true" description:"Exit with status 0 even if tests fail (nonzero only if catastrophe happens)"`
+		NoCoverageReport              bool          `long:"nocoverage_report" description:"Suppress the per-file coverage report displayed in the shell"`
+		LineCoverageReport            bool          `short:"l" long:"line_coverage_report" description:" Show a line-by-line coverage report for all affected files."`
+		NumRuns                       int           `short:"n" long:"num_runs" default:"1" description:"Number of times to run each test target."`
+		Rerun                         bool          `long:"rerun" description:"Rerun the test even if the hash hasn't changed."`
+		Sequentially                  bool          `long:"sequentially" description:"Whether to run multiple runs of the same test sequentially"`
+		IncludeAllFiles               bool          `short:"a" long:"include_all_files" description:"Include all dependent files in coverage (default is just those from relevant packages)"`
+		IncludeFile                   cli.Filepaths `long:"include_file" description:"Filenames to filter coverage display to. Supports shell pattern matching e.g. file/path/*."`
+		TestResultsFile               cli.Filepath  `long:"test_results_file" default:"plz-out/log/test_results.xml" description:"File to write combined test results to."`
+		SurefireDir                   cli.Filepath  `long:"surefire_dir" default:"plz-out/surefire-reports" description:"Directory to copy XML test results to."`
+		CoverageResultsFile           cli.Filepath  `long:"coverage_results_file" env:"COVERAGE_RESULTS_FILE" default:"plz-out/log/coverage.json" description:"File to write combined coverage results to."`
+		CoverageXMLReport             cli.Filepath  `long:"coverage_xml_report" env:"COVERAGE_XML_REPORT" default:"plz-out/log/coverage.xml" description:"XML File to write combined coverage results to."`
+		Incremental                   bool          `short:"i" long:"incremental" description:"Calculates summary statistics for incremental coverage, i.e. stats for just the lines currently modified."`
+		ShowOutput                    bool          `short:"s" long:"show_output" description:"Always show output of tests, even on success."`
+		DebugFailingTest              bool          `short:"d" long:"debug" description:"Allows starting an interactive debugger on test failure. Does not work with all test types (currently only python/pytest). Implies -c dbg unless otherwise set."`
+		Failed                        bool          `short:"f" long:"failed" description:"Runs just the test cases that failed from the immediately previous run."`
+		Detailed                      bool          `long:"detailed" description:"Prints more detailed output after tests."`
+		Shell                         string        `long:"shell" choice:"shell" choice:"run" optional:"true" optional-value:"shell" description:"Opens a shell in the test directory with the appropriate environment variables."`
+		StreamResults                 bool          `long:"stream_results" description:"Prints test results on stdout as they are run."`
+		OnlyDownloadFailedTestOutputs bool          `long:"only_download_failed_test_outputs" description:"When testing remotely, only download the outputs of tests that fail. Passing tests are reported as a single passing test case."`
+		Args                          struct {
 			Target core.BuildLabel `positional-arg-name:"target" description:"Target to test"`
 			Args   TargetsOrArgs   `positional-arg-name:"arguments" description:"Arguments or test selectors"`
 		} `positional-args:"true"`
@@ -1193,6 +1195,7 @@ func Please(targets []core.BuildLabel, config *core.Configuration, buildOpts bui
 	state.ForceRebuild = opts.Build.Rebuild || opts.Run.Rebuild
 	state.ForceRerun = opts.Test.Rerun || opts.Cover.Rerun
 	state.ShowTestOutput = opts.Test.ShowOutput || opts.Cover.ShowOutput
+	state.OnlyDownloadFailedTestOutputs = opts.Test.OnlyDownloadFailedTestOutputs || opts.Cover.OnlyDownloadFailedTestOutputs
 	state.DebugPort = opts.Debug.Port
 	state.DebugFailingTests = debugFailingTests
 	state.ShowAllOutput = opts.OutputFlags.ShowAllOutput

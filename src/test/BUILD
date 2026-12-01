@@ -34,6 +34,7 @@ go_test(
     srcs = [
         "coverage_test.go",
         "results_test.go",
+        "test_step_test.go",
         "xml_results_test.go",
     ],
     data = ["test_data"],

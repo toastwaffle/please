@@ -374,7 +374,7 @@ func doTest(state *core.BuildState, target *core.BuildTarget, runRemotely bool, 
 	startTime := time.Now()
 	metadata, resultsData, coverage, err := doTestResults(state, target, runRemotely, run)
 	duration := time.Since(startTime)
-	parsedSuite := parseTestOutput(string(metadata.Stdout), string(metadata.Stderr), err, duration, target, resultsData)
+	parsedSuite := parseTestOutput(string(metadata.Stdout), string(metadata.Stderr), err, duration, target, resultsData, outputsSkipped(state, runRemotely, err))
 	return core.TestSuite{
 		Package:    strings.ReplaceAll(target.Label.PackageName, "/", "."),
 		Name:       target.Label.Name,
@@ -384,6 +384,12 @@ func doTest(state *core.BuildState, target *core.BuildTarget, runRemotely bool, 
 		TestCases:  parsedSuite.TestCases,
 		Cached:     metadata.Cached,
 	}, coverage
+}
+
+// outputsSkipped returns true if the outputs of a test weren't downloaded because it passed remotely and we've
+// been asked to only download the outputs of failures. Such a test is judged only by its exit code.
+func outputsSkipped(state *core.BuildState, runRemotely bool, runErr error) bool {
+	return runRemotely && state.OnlyDownloadFailedTestOutputs && runErr == nil
 }
 
 func doTestResults(state *core.BuildState, target *core.BuildTarget, runRemotely bool, run int) (*core.BuildMetadata, [][]byte, *core.TestCoverage, error) {
@@ -402,6 +408,11 @@ func doTestResults(state *core.BuildState, target *core.BuildTarget, runRemotely
 	}
 
 	coverage := parseCoverageFile(state, target, filepath.Join(target.TestDir(run), core.CoverageFile), run)
+
+	// Coverage is still downloaded for tests that passed, but their results weren't.
+	if outputsSkipped(state, runRemotely, err) {
+		return metadata, nil, coverage, nil
+	}
 
 	var data [][]byte
 	// If this test is meant to produce an output file and the test ran successfully
@@ -428,7 +439,7 @@ func prepareAndRunTest(state *core.BuildState, target *core.BuildTarget, run int
 	return runTest(state, target, run)
 }
 
-func parseTestOutput(stdout string, stderr string, runError error, duration time.Duration, target *core.BuildTarget, resultsData [][]byte) core.TestSuite {
+func parseTestOutput(stdout string, stderr string, runError error, duration time.Duration, target *core.BuildTarget, resultsData [][]byte, outputsSkipped bool) core.TestSuite {
 	// This is all pretty involved; there are lots of different possibilities of what could happen.
 	// The contract is that the test must return zero on success or non-zero on failure (Unix FTW).
 	// If it's successful, it must produce a parseable file named "test.results" in its temp folder.
@@ -469,8 +480,8 @@ func parseTestOutput(stdout string, stderr string, runError error, duration time
 
 	if len(resultsData) == 0 {
 		if runError == nil {
-			// No output and no execution error and output not expected - OK
-			if target.Test.NoOutput {
+			// No output and no execution error and output not expected (or deliberately not downloaded) - OK
+			if target.Test.NoOutput || outputsSkipped {
 				return core.TestSuite{
 					TestCases: []core.TestCase{
 						{

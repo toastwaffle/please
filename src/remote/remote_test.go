@@ -259,6 +259,114 @@ func TestExecuteTestWithCoverage(t *testing.T) {
 	assert.Equal(t, coverageData, coverage)
 }
 
+// TestTestOutputsDownload checks that --only_download_failed_test_outputs makes us skip downloading the outputs
+// of a remote test action unless the action exited non-zero. In premerge builds we run huge numbers of tests and
+// only need the details of the ones that fail, so passing tests shouldn't cost any download traffic. The exception
+// is the coverage file, which is still needed for passing tests when we're collecting coverage.
+func TestTestOutputsDownload(t *testing.T) {
+	for _, tc := range []struct {
+		name                     string
+		onlyDownloadFailed       bool
+		needCoverage             bool
+		exitCode                 int32
+		expectResultsDownloaded  bool
+		expectCoverageDownloaded bool
+	}{
+		{
+			name:                     "passing_test_downloads_by_default",
+			onlyDownloadFailed:       false,
+			needCoverage:             false,
+			exitCode:                 0,
+			expectResultsDownloaded:  true,
+			expectCoverageDownloaded: true,
+		},
+		{
+			name:                     "failing_test_downloads_by_default",
+			onlyDownloadFailed:       false,
+			needCoverage:             false,
+			exitCode:                 1,
+			expectResultsDownloaded:  true,
+			expectCoverageDownloaded: true,
+		},
+		{
+			name:                     "passing_test_skips_download_when_only_downloading_failures",
+			onlyDownloadFailed:       true,
+			needCoverage:             false,
+			exitCode:                 0,
+			expectResultsDownloaded:  false,
+			expectCoverageDownloaded: false,
+		},
+		{
+			name:                     "failing_test_downloads_when_only_downloading_failures",
+			onlyDownloadFailed:       true,
+			needCoverage:             false,
+			exitCode:                 1,
+			expectResultsDownloaded:  true,
+			expectCoverageDownloaded: true,
+		},
+		{
+			name:                     "passing_test_still_downloads_coverage_when_only_downloading_failures",
+			onlyDownloadFailed:       true,
+			needCoverage:             true,
+			exitCode:                 0,
+			expectResultsDownloaded:  false,
+			expectCoverageDownloaded: true,
+		},
+		{
+			name:                     "failing_test_downloads_everything_with_coverage_when_only_downloading_failures",
+			onlyDownloadFailed:       true,
+			needCoverage:             true,
+			exitCode:                 1,
+			expectResultsDownloaded:  true,
+			expectCoverageDownloaded: true,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			defer server.Reset()
+			c := newClientInstance("mock")
+			c.state.OnlyDownloadFailedTestOutputs = tc.onlyDownloadFailed
+			c.state.NeedCoverage = tc.needCoverage
+
+			resultsDigest := digest.NewFromBlob(testResults)
+			coverageDigest := digest.NewFromBlob(coverageData)
+			server.blobs[resultsDigest.Hash] = testResults
+			server.blobs[coverageDigest.Hash] = coverageData
+			server.mockActionResult = &pb.ActionResult{
+				OutputFiles: []*pb.OutputFile{
+					{Path: core.TestResultsFile, Digest: resultsDigest.ToProto()},
+					{Path: core.CoverageFile, Digest: coverageDigest.ToProto()},
+				},
+				ExitCode: tc.exitCode,
+				ExecutionMetadata: &pb.ExecutedActionMetadata{
+					Worker:                      "kev",
+					QueuedTimestamp:             timestamppb.Now(),
+					ExecutionStartTimestamp:     timestamppb.Now(),
+					ExecutionCompletedTimestamp: timestamppb.Now(),
+				},
+			}
+
+			target := core.NewBuildTarget(core.BuildLabel{PackageName: "package", Name: tc.name})
+			target.AddOutput("remote_test")
+			target.Test = new(core.TestFields)
+			target.Test.Timeout = time.Minute
+			target.Test.Command = "$TEST"
+			target.IsBinary = true
+			target.SetState(core.Built)
+			require.NoError(t, c.Store(target))
+			c.state.Graph.AddTarget(target)
+
+			// A non-zero exit code is reported as an (unnamed) error, which isn't what we're testing here.
+			_, err := c.Test(target, 1)
+			if tc.exitCode == 0 {
+				require.NoError(t, err)
+			}
+
+			assert.Equal(t, tc.expectResultsDownloaded, core.PathExists(filepath.Join(target.TestDir(1), core.TestResultsFile)))
+			assert.Equal(t, tc.expectCoverageDownloaded, core.PathExists(filepath.Join(target.TestDir(1), core.CoverageFile)))
+		})
+	}
+}
+
 var testResults = []byte(`<?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <testcase name="//src/remote:remote_test">
   <test name="testResults" success="true" time="172" type="SUCCESS"/>
